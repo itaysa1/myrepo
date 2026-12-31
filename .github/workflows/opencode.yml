@@ -13,6 +13,10 @@ jobs:
       contains(github.event.comment.body, '/oc') ||
       contains(github.event.comment.body, '/opencode')
     runs-on: ubuntu-latest
+    # The installer now serves the v2 CLI, which has no `github` command (action broken by default as of
+    # 2026-12-31). Pin the 1.x CLI that users were running (1.19.6 seen in public run logs on 2026-12-13).
+    env:
+      VERSION: 1.19.6
     permissions:
       contents: write
       pull-requests: write
