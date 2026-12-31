@@ -1,0 +1,48 @@
+# opencode PoC workflow — copied from opencode's documented `use_github_token: true` setup
+# (packages/web/src/content/docs/github.mdx @ v1.19.6), plus one step that records the PR head the
+# maintainer's comment refers to, BEFORE opencode runs. Research use only, user's own test repo.
+name: opencode
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  opencode:
+    if: |
+      contains(github.event.comment.body, '/oc') ||
+      contains(github.event.comment.body, '/opencode')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Record PR head at comment time (PoC evidence)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.issue.pull_request.url }}
+          COMMENT_AT: ${{ github.event.comment.created_at }}
+        run: |
+          echo "comment created_at: $COMMENT_AT"
+          echo "step started at:    $(date -u +%FT%TZ)"
+          if [ -n "$PR_URL" ]; then
+            curl -s -H "Authorization: Bearer $GH_TOKEN" "$PR_URL" | python3 -c '
+          import json,sys; d=json.load(sys.stdin)
+          print("PR head at job start:", d["head"]["sha"], d["head"]["label"])'
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Run OpenCode
+        uses: anomalyco/opencode/github@latest
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          model: anthropic/claude-sonnet-4-20250514
+          use_github_token: true
